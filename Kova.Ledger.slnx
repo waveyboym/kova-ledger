@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Kova.Ledger.Api/Kova.Ledger.Api.csproj" />
+    <Project Path="src/Kova.Ledger.Contracts/Kova.Ledger.Contracts.csproj" />
+    <Project Path="src/Kova.Ledger.Controllers/Kova.Ledger.Controllers.csproj" />
+    <Project Path="src/Kova.Ledger.Database/Kova.Ledger.Database.csproj" />
+    <Project Path="src/Kova.Ledger.Entities/Kova.Ledger.Entities.csproj" />
+    <Project Path="src/Kova.Ledger.Repositories/Kova.Ledger.Repositories.csproj" />
+    <Project Path="src/Kova.Ledger.Services/Kova.Ledger.Services.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Kova.Ledger.Tests/Kova.Ledger.Tests.csproj" />
+  </Folder>
+</Solution>
