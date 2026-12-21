@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - reopened
+      - synchronize
+      - ready_for_review
+  pull_request_review:
+    types:
+      - submitted
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  gate:
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      (github.event_name != 'pull_request_review' || github.event.review.state == 'approved')
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.conditions.outputs.run }}
+    steps:
+      - id: conditions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          src_files_changed=$(gh api "repos/$REPO/pulls/$PR/files" --paginate \
+            --jq '.[].filename | select(startswith("src/"))' | wc -l)
+
+          reviews=$(gh api graphql \
+            -f owner="${REPO%/*}" -f name="${REPO#*/}" -F number="$PR" \
+            -f query='
+              query($owner: String!, $name: String!, $number: Int!) {
+                repository(owner: $owner, name: $name) {
+                  pullRequest(number: $number) {
+                    reviewThreads(first: 100) { nodes { isResolved } }
+                    latestOpinionatedReviews(first: 100) { nodes { state author { login } } }
+                  }
+                }
+              }' \
+            --jq '.data.repository.pullRequest | [
+              ([.reviewThreads.nodes[] | select(.isResolved | not)] | length),
+              (.latestOpinionatedReviews.nodes | any(.author.login == "coderabbitai" and .state == "APPROVED"))
+            ] | @tsv')
+          read -r unresolved_threads coderabbit_approved <<< "$reviews"
+
+          run=false
+          if [ "$src_files_changed" -gt 0 ] && [ "$unresolved_threads" -eq 0 ] && [ "$coderabbit_approved" = "true" ]; then
+            run=true
+          fi
+
+          echo "src files changed: $src_files_changed | unresolved threads: $unresolved_threads | CodeRabbit approved: $coderabbit_approved | run: $run"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  lint-build-test:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: ci-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet restore
+      - run: dotnet format --verify-no-changes --no-restore
+      - run: dotnet build --no-restore
+      - run: dotnet test --no-build
