@@ -32,8 +32,8 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          src_files_changed=$(gh api "repos/$REPO/pulls/$PR/files" --paginate \
-            --jq '.[].filename | select(startswith("src/"))' | wc -l)
+          code_files_changed=$(gh api "repos/$REPO/pulls/$PR/files" --paginate \
+            --jq '.[].filename | select(startswith("src/") or startswith("tests/"))' | wc -l)
 
           reviews=$(gh api graphql \
             -f owner="${REPO%/*}" -f name="${REPO#*/}" -F number="$PR" \
@@ -53,11 +53,11 @@ jobs:
           read -r unresolved_threads coderabbit_approved <<< "$reviews"
 
           run=false
-          if [ "$src_files_changed" -gt 0 ] && [ "$unresolved_threads" -eq 0 ] && [ "$coderabbit_approved" = "true" ]; then
+          if [ "$code_files_changed" -gt 0 ] && [ "$unresolved_threads" -eq 0 ] && [ "$coderabbit_approved" = "true" ]; then
             run=true
           fi
 
-          echo "src files changed: $src_files_changed | unresolved threads: $unresolved_threads | CodeRabbit approved: $coderabbit_approved | run: $run"
+          echo "src or tests files changed: $code_files_changed | unresolved threads: $unresolved_threads | CodeRabbit approved: $coderabbit_approved | run: $run"
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
   lint-build-test:
