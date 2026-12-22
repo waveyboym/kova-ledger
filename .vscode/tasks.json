@@ -32,6 +32,12 @@
       "problemMatcher": "$msCompile"
     },
     {
+      "label": "ci",
+      "dependsOn": ["lint", "build", "test"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
       "label": "db: up",
       "type": "process",
       "command": "docker",
