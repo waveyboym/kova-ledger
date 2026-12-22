@@ -18,6 +18,20 @@
       "problemMatcher": "$msCompile"
     },
     {
+      "label": "lint",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["format", "--verify-no-changes"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "lint: fix",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["format"],
+      "problemMatcher": "$msCompile"
+    },
+    {
       "label": "db: up",
       "type": "process",
       "command": "docker",
@@ -47,7 +61,8 @@
         "--project", "src/Kova.Ledger.Database",
         "--startup-project", "src/Kova.Ledger.Api"
       ],
-      "dependsOn": "tools: restore",
+      "dependsOn": ["tools: restore", "build"],
+      "dependsOrder": "sequence",
       "problemMatcher": "$msCompile"
     },
     {
@@ -59,7 +74,8 @@
         "--project", "src/Kova.Ledger.Database",
         "--startup-project", "src/Kova.Ledger.Api"
       ],
-      "dependsOn": "tools: restore",
+      "dependsOn": ["tools: restore", "build"],
+      "dependsOrder": "sequence",
       "problemMatcher": "$msCompile"
     }
   ],
