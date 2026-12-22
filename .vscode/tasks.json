@@ -30,6 +30,44 @@
       "command": "docker",
       "args": ["compose", "-f", "infra/docker-compose.yml", "down"],
       "problemMatcher": []
+    },
+    {
+      "label": "tools: restore",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["tool", "restore"],
+      "problemMatcher": []
+    },
+    {
+      "label": "ef: add migration",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "ef", "migrations", "add", "${input:migrationName}",
+        "--project", "src/Kova.Ledger.Database",
+        "--startup-project", "src/Kova.Ledger.Api"
+      ],
+      "dependsOn": "tools: restore",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "ef: update database",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "ef", "database", "update",
+        "--project", "src/Kova.Ledger.Database",
+        "--startup-project", "src/Kova.Ledger.Api"
+      ],
+      "dependsOn": "tools: restore",
+      "problemMatcher": "$msCompile"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "migrationName",
+      "type": "promptString",
+      "description": "Migration name, for example AddLedgerTables"
     }
   ]
 }
