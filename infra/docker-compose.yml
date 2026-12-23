@@ -6,7 +6,7 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       # Local development only. The port below is published on localhost only.
-      MSSQL_SA_PASSWORD: "Kova_Ledger_local_dev_1"
+      MSSQL_SA_PASSWORD: "KovaLedger1234"
     ports:
       - "127.0.0.1:14330:1433"
     volumes:

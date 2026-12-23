@@ -18,6 +18,26 @@
       "problemMatcher": "$msCompile"
     },
     {
+      "label": "lint",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["format", "--verify-no-changes"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "lint: fix",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["format"],
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "ci",
+      "dependsOn": ["lint", "build", "test"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
       "label": "db: up",
       "type": "process",
       "command": "docker",
@@ -30,6 +50,46 @@
       "command": "docker",
       "args": ["compose", "-f", "infra/docker-compose.yml", "down"],
       "problemMatcher": []
+    },
+    {
+      "label": "tools: restore",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["tool", "restore"],
+      "problemMatcher": []
+    },
+    {
+      "label": "ef: add migration",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "ef", "migrations", "add", "${input:migrationName}",
+        "--project", "src/Kova.Ledger.Database",
+        "--startup-project", "src/Kova.Ledger.Api"
+      ],
+      "dependsOn": ["tools: restore", "build"],
+      "dependsOrder": "sequence",
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "ef: update database",
+      "type": "process",
+      "command": "dotnet",
+      "args": [
+        "ef", "database", "update",
+        "--project", "src/Kova.Ledger.Database",
+        "--startup-project", "src/Kova.Ledger.Api"
+      ],
+      "dependsOn": ["tools: restore", "build"],
+      "dependsOrder": "sequence",
+      "problemMatcher": "$msCompile"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "migrationName",
+      "type": "promptString",
+      "description": "Migration name, for example AddLedgerTables"
     }
   ]
 }
