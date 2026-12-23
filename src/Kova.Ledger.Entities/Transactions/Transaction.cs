@@ -12,9 +12,11 @@ public class Transaction : EntityWithPublicId
     public Guid IdempotencyKey { get; set; }
 
     [Required]
+    [EnumDataType(typeof(TransactionType))]
     public TransactionType Type { get; set; }
 
     [Required]
+    [EnumDataType(typeof(TransactionStatus))]
     public TransactionStatus Status { get; set; }
 
     [Range(1, int.MaxValue)]

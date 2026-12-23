@@ -144,6 +144,8 @@ namespace Kova.Ledger.Database.Migrations
                     b.ToTable("LedgerLines", t =>
                         {
                             t.HasCheckConstraint("CK_LedgerLines_AmountInCents_Positive", "[AmountInCents] > 0");
+
+                            t.HasCheckConstraint("CK_LedgerLines_Direction_Defined", "[Direction] IN (1, 2)");
                         });
                 });
 
@@ -218,6 +220,10 @@ namespace Kova.Ledger.Database.Migrations
                     b.ToTable("Transactions", t =>
                         {
                             t.HasCheckConstraint("CK_Transactions_AmountInCents_Positive", "[AmountInCents] > 0");
+
+                            t.HasCheckConstraint("CK_Transactions_Status_Defined", "[Status] IN (1, 2, 3, 4, 5, 6)");
+
+                            t.HasCheckConstraint("CK_Transactions_Type_Defined", "[Type] IN (1, 2, 3)");
                         });
                 });
 

@@ -233,20 +233,7 @@ namespace Kova.Ledger.Database.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropTable(
-                name: "LedgerLines");
-
-            migrationBuilder.DropTable(
-                name: "JournalEntries");
-
-            migrationBuilder.DropTable(
-                name: "Transactions");
-
-            migrationBuilder.DropTable(
-                name: "Accounts");
-
-            migrationBuilder.DropTable(
-                name: "Customers");
+            throw new NotSupportedException("The ledger schema is forward-only. Rolling this migration back would drop recorded ledger history.");
         }
     }
 }
