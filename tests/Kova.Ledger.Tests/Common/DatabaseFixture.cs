@@ -1,0 +1,36 @@
+using Kova.Ledger.Database;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Testcontainers.MsSql;
+
+namespace Kova.Ledger.Tests.Common;
+
+public sealed class DatabaseFixture : IAsyncLifetime
+{
+    private readonly MsSqlContainer _sqlServer =
+        new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04").Build();
+
+    public async Task InitializeAsync()
+    {
+        await _sqlServer.StartAsync();
+
+        await using KovaDbContext context = CreateContext();
+        await context.Database.MigrateAsync();
+    }
+
+    public Task DisposeAsync() => _sqlServer.DisposeAsync().AsTask();
+
+    public KovaDbContext CreateContext()
+    {
+        SqlConnectionStringBuilder connectionString = new(_sqlServer.GetConnectionString())
+        {
+            InitialCatalog = "KovaLedgerTests",
+        };
+
+        DbContextOptions<KovaDbContext> options = new DbContextOptionsBuilder<KovaDbContext>()
+            .UseSqlServer(connectionString.ConnectionString)
+            .Options;
+
+        return new KovaDbContext(options);
+    }
+}

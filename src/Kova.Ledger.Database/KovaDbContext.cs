@@ -1,4 +1,7 @@
-using Kova.Ledger.Entities;
+using Kova.Ledger.Entities.Accounts;
+using Kova.Ledger.Entities.Customers;
+using Kova.Ledger.Entities.Ledger;
+using Kova.Ledger.Entities.Transactions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kova.Ledger.Database;

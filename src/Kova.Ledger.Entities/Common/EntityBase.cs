@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Kova.Ledger.Entities;
+namespace Kova.Ledger.Entities.Common;
 
 public abstract class EntityBase
 {

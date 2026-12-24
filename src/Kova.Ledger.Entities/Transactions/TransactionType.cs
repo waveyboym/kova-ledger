@@ -1,6 +1,6 @@
 using System.Runtime.Serialization;
 
-namespace Kova.Ledger.Entities;
+namespace Kova.Ledger.Entities.Transactions;
 
 public enum TransactionType
 {

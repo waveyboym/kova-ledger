@@ -1,8 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Kova.Ledger.Entities.Accounts;
+using Kova.Ledger.Entities.Common;
+using Kova.Ledger.Entities.Customers;
 using Microsoft.EntityFrameworkCore;
 
-namespace Kova.Ledger.Entities;
+namespace Kova.Ledger.Entities.Transactions;
 
 [Table("Transactions")]
 [Index(nameof(IdempotencyKey), IsUnique = true)]
