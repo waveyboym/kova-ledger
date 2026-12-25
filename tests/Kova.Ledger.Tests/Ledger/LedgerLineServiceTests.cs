@@ -59,6 +59,27 @@ public class LedgerLineServiceTests(DatabaseFixture database)
         await Assert.ThrowsAsync<ArgumentException>(() => service.CreateManyAsync(noLines));
     }
 
+    [Fact]
+    public async Task Lines_for_different_journal_entries_are_rejected_and_nothing_is_saved()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Transaction firstDeposit = await LedgerTestData.SaveDepositAsync(context);
+        Transaction secondDeposit = await LedgerTestData.SaveDepositAsync(context);
+        JournalEntry firstEntry = await SaveJournalEntryAsync(context, firstDeposit);
+        JournalEntry secondEntry = await SaveJournalEntryAsync(context, secondDeposit);
+        LedgerLineService service = new(new LedgerLineRepository(context));
+        List<CreateLedgerLineCommand> linesForTwoEntries =
+        [
+            new() { JournalEntryId = firstEntry.Id, AccountId = firstDeposit.SourceAccountId, AmountInCents = 5000, Direction = Contracts.Ledger.Enums.LedgerLineDirection.Debit },
+            new() { JournalEntryId = secondEntry.Id, AccountId = secondDeposit.DestinationAccountId, AmountInCents = 5000, Direction = Contracts.Ledger.Enums.LedgerLineDirection.Credit },
+        ];
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.CreateManyAsync(linesForTwoEntries));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.False(await freshContext.LedgerLines.AnyAsync(line => line.JournalEntryId == firstEntry.Id || line.JournalEntryId == secondEntry.Id));
+    }
+
     private static async Task<JournalEntry> SaveJournalEntryAsync(KovaDbContext context, Transaction deposit)
     {
         JournalEntry entry = new()

@@ -6,4 +6,6 @@ namespace Kova.Ledger.Contracts.Ledger.Services;
 public interface ILedgerLineService
 {
     public Task<CreateLedgerLineResult> CreateManyAsync(List<CreateLedgerLineCommand> input);
+    public Task<GetBalanceResult> GetCustomerAccountBalanceAsync(GetBalanceQuery input);
+    public Task<GetBalanceResult> GetBankAccountBalanceAsync(GetBalanceQuery input);
 }
