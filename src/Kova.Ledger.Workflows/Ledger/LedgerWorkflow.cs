@@ -1,0 +1,42 @@
+using Kova.Ledger.Contracts.Common;
+using Kova.Ledger.Contracts.Ledger.Inputs;
+using Kova.Ledger.Contracts.Ledger.Outputs;
+using Kova.Ledger.Contracts.Ledger.Services;
+using Kova.Ledger.Contracts.Ledger.Workflows;
+
+namespace Kova.Ledger.Workflows.Ledger;
+
+public class LedgerWorkflow(IJournalEntryService journalEntryService, ILedgerLineService ledgerLineService, IDatabaseTransactionStarter databaseTransactions) : ILedgerWorkflow
+{
+    private readonly IJournalEntryService _journalEntryService = journalEntryService;
+    private readonly ILedgerLineService _ledgerLineService = ledgerLineService;
+    private readonly IDatabaseTransactionStarter _databaseTransactions = databaseTransactions;
+    public async Task<PostLedgerResult> PostLedgerAsync(PostLedgerCommand input)
+    {
+        await using IDatabaseTransaction transaction = await _databaseTransactions.BeginAsync();
+
+        CreateJournalCommand createJournalInput = new()
+        {
+            TransactionId = input.TransactionId,
+            Description = input.Description,
+            PostedAt = DateTime.UtcNow,
+            CreatedBy = input.CreatedBy,
+        };
+        CreateJournalResult createJournalResult = await _journalEntryService.CreateAsync(createJournalInput);
+
+        List<CreateLedgerLineCommand> lines =
+        [
+            new() { JournalEntryId = createJournalResult.Id, AccountId = input.SourceAccountId, AmountInCents = input.AmountInCents, Direction = Contracts.Ledger.Enums.LedgerLineDirection.Debit },
+            new() { JournalEntryId = createJournalResult.Id, AccountId = input.DestinationAccountId, AmountInCents = input.AmountInCents, Direction = Contracts.Ledger.Enums.LedgerLineDirection.Credit },
+        ];
+        CreateLedgerLineResult createLineResult = await _ledgerLineService.CreateManyAsync(lines);
+
+        await transaction.CommitAsync();
+
+        return new PostLedgerResult
+        {
+            JournalId = createJournalResult.Id,
+            Ids = createLineResult.Ids,
+        };
+    }
+}

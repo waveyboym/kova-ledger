@@ -1,8 +1,11 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Kova.Ledger.Entities.Common;
+using Kova.Ledger.Entities.Customers;
+using Kova.Ledger.Entities.Transactions;
 using Microsoft.EntityFrameworkCore;
 
-namespace Kova.Ledger.Entities;
+namespace Kova.Ledger.Entities.Ledger;
 
 [Table("JournalEntries")]
 public class JournalEntry : EntityBase

@@ -7,6 +7,7 @@
     <Project Path="src/Kova.Ledger.Entities/Kova.Ledger.Entities.csproj" />
     <Project Path="src/Kova.Ledger.Repositories/Kova.Ledger.Repositories.csproj" />
     <Project Path="src/Kova.Ledger.Services/Kova.Ledger.Services.csproj" />
+    <Project Path="src/Kova.Ledger.Workflows/Kova.Ledger.Workflows.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Kova.Ledger.Tests/Kova.Ledger.Tests.csproj" />

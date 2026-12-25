@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\Kova.Ledger.Services\Kova.Ledger.Services.csproj" />
+    <ProjectReference Include="..\Kova.Ledger.Workflows\Kova.Ledger.Workflows.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

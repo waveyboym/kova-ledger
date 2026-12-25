@@ -1,7 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Kova.Ledger.Entities.Common;
 
-namespace Kova.Ledger.Entities;
+namespace Kova.Ledger.Entities.Customers;
 
 [Table("Customers")]
 public class Customer : EntityWithPublicId

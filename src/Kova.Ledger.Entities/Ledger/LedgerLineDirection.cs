@@ -1,6 +1,6 @@
 using System.Runtime.Serialization;
 
-namespace Kova.Ledger.Entities;
+namespace Kova.Ledger.Entities.Ledger;
 
 public enum LedgerLineDirection
 {

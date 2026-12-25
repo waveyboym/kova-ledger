@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using Kova.Ledger.Entities.Accounts;
+using Kova.Ledger.Entities.Common;
 using Microsoft.EntityFrameworkCore;
 
-namespace Kova.Ledger.Entities;
+namespace Kova.Ledger.Entities.Ledger;
 
 [Table("LedgerLines")]
 public class LedgerLine : EntityBase

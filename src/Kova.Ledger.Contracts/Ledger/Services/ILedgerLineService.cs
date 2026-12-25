@@ -1,0 +1,9 @@
+using Kova.Ledger.Contracts.Ledger.Inputs;
+using Kova.Ledger.Contracts.Ledger.Outputs;
+
+namespace Kova.Ledger.Contracts.Ledger.Services;
+
+public interface ILedgerLineService
+{
+    public Task<CreateLedgerLineResult> CreateManyAsync(List<CreateLedgerLineCommand> input);
+}

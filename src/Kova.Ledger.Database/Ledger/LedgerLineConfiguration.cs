@@ -1,8 +1,8 @@
-using Kova.Ledger.Entities;
+using Kova.Ledger.Entities.Ledger;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Kova.Ledger.Database;
+namespace Kova.Ledger.Database.Ledger;
 
 public class LedgerLineConfiguration : IEntityTypeConfiguration<LedgerLine>
 {
