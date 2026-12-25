@@ -1,3 +1,6 @@
+using Kova.Ledger.Contracts.Accounts.Inputs;
+using Kova.Ledger.Contracts.Accounts.Outputs;
+using Kova.Ledger.Contracts.Accounts.Services;
 using Kova.Ledger.Contracts.Common;
 using Kova.Ledger.Contracts.Ledger.Inputs;
 using Kova.Ledger.Contracts.Ledger.Outputs;
@@ -6,10 +9,15 @@ using Kova.Ledger.Contracts.Ledger.Workflows;
 
 namespace Kova.Ledger.Workflows.Ledger;
 
-public class LedgerWorkflow(IJournalEntryService journalEntryService, ILedgerLineService ledgerLineService, IDatabaseTransactionStarter databaseTransactions) : ILedgerWorkflow
+public class LedgerWorkflow(
+    IJournalEntryService journalEntryService,
+    ILedgerLineService ledgerLineService,
+    IAccountService accountService,
+    IDatabaseTransactionStarter databaseTransactions) : ILedgerWorkflow
 {
     private readonly IJournalEntryService _journalEntryService = journalEntryService;
     private readonly ILedgerLineService _ledgerLineService = ledgerLineService;
+    private readonly IAccountService _accountService = accountService;
     private readonly IDatabaseTransactionStarter _databaseTransactions = databaseTransactions;
     public async Task<PostLedgerResult> PostLedgerAsync(PostLedgerCommand input)
     {
@@ -38,5 +46,18 @@ public class LedgerWorkflow(IJournalEntryService journalEntryService, ILedgerLin
             JournalId = createJournalResult.Id,
             Ids = createLineResult.Ids,
         };
+    }
+
+    public async Task<GetBalanceResult> GetBalanceAsync(GetBalanceQuery input)
+    {
+        GetAccountResult account = await _accountService.GetAsync(new GetAccountQuery { AccountId = input.AccountId });
+        bool isBankAccount = account.CustomerId is null;
+
+        if (isBankAccount)
+        {
+            return await _ledgerLineService.GetBankAccountBalanceAsync(input);
+        }
+
+        return await _ledgerLineService.GetCustomerAccountBalanceAsync(input);
     }
 }

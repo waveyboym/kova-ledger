@@ -17,6 +17,20 @@ public class LedgerLineService(ILedgerLineRepository ledgerLineRepository) : ILe
         return await _ledgerLineRepository.CreateManyAsync(input);
     }
 
+    public async Task<GetBalanceResult> GetCustomerAccountBalanceAsync(GetBalanceQuery input)
+    {
+        GetLedgerLineTotalsResult totals = await _ledgerLineRepository.GetTotalsAsync(input);
+
+        return new GetBalanceResult { BalanceInCents = totals.CreditTotalInCents - totals.DebitTotalInCents };
+    }
+
+    public async Task<GetBalanceResult> GetBankAccountBalanceAsync(GetBalanceQuery input)
+    {
+        GetLedgerLineTotalsResult totals = await _ledgerLineRepository.GetTotalsAsync(input);
+
+        return new GetBalanceResult { BalanceInCents = totals.DebitTotalInCents - totals.CreditTotalInCents };
+    }
+
     private static void EnsureBelongsToSameJournalEntry(List<CreateLedgerLineCommand> lines)
     {
         int journalEntryId = lines.First().JournalEntryId;

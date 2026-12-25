@@ -3,11 +3,7 @@ using Kova.Ledger.Contracts.Ledger.Outputs;
 using Kova.Ledger.Database;
 using Kova.Ledger.Entities.Ledger;
 using Kova.Ledger.Entities.Transactions;
-using Kova.Ledger.Repositories.Common;
-using Kova.Ledger.Repositories.Ledger;
-using Kova.Ledger.Services.Ledger;
 using Kova.Ledger.Tests.Common;
-using Kova.Ledger.Workflows.Ledger;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kova.Ledger.Tests.Ledger;
@@ -21,7 +17,7 @@ public class LedgerWorkflowTests(DatabaseFixture database)
         await using KovaDbContext context = database.CreateContext();
         Transaction deposit = await LedgerTestData.SaveDepositAsync(context);
 
-        PostLedgerResult result = await CreateWorkflow(context).PostLedgerAsync(new PostLedgerCommand
+        PostLedgerResult result = await LedgerTestData.CreateWorkflow(context).PostLedgerAsync(new PostLedgerCommand
         {
             TransactionId = deposit.Id,
             SourceAccountId = deposit.SourceAccountId,
@@ -50,7 +46,7 @@ public class LedgerWorkflowTests(DatabaseFixture database)
         Transaction deposit = await LedgerTestData.SaveDepositAsync(context);
         int accountIdThatDoesNotExist = int.MaxValue;
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => CreateWorkflow(context).PostLedgerAsync(new PostLedgerCommand
+        await Assert.ThrowsAsync<DbUpdateException>(() => LedgerTestData.CreateWorkflow(context).PostLedgerAsync(new PostLedgerCommand
         {
             TransactionId = deposit.Id,
             SourceAccountId = accountIdThatDoesNotExist,
@@ -63,13 +59,5 @@ public class LedgerWorkflowTests(DatabaseFixture database)
         await using KovaDbContext freshContext = database.CreateContext();
         Assert.False(await freshContext.JournalEntries.AnyAsync(entry => entry.TransactionId == deposit.Id));
         Assert.False(await freshContext.LedgerLines.AnyAsync(line => line.AccountId == deposit.DestinationAccountId));
-    }
-
-    private static LedgerWorkflow CreateWorkflow(KovaDbContext context)
-    {
-        return new LedgerWorkflow(
-            new JournalEntryService(new JournalEntryRepository(context)),
-            new LedgerLineService(new LedgerLineRepository(context)),
-            new DatabaseTransactionStarter(context));
     }
 }
