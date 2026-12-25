@@ -13,7 +13,17 @@ public class LedgerLineService(ILedgerLineRepository ledgerLineRepository) : ILe
     {
         EnsureAtLeastTwoLines(input);
         EnsureBalancedLines(input);
+        EnsureBelongsToSameJournalEntry(input);
         return await _ledgerLineRepository.CreateManyAsync(input);
+    }
+
+    private static void EnsureBelongsToSameJournalEntry(List<CreateLedgerLineCommand> lines)
+    {
+        int journalEntryId = lines.First().JournalEntryId;
+        if (lines.Any(line => line.JournalEntryId != journalEntryId))
+        {
+            throw new ArgumentException("All ledger lines must belong to the same journal entry.");
+        }
     }
 
     private static void EnsureAtLeastTwoLines(List<CreateLedgerLineCommand> lines)
