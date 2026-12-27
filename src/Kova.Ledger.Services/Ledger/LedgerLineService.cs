@@ -31,6 +31,16 @@ public class LedgerLineService(ILedgerLineRepository ledgerLineRepository) : ILe
         return new GetBalanceResult { BalanceInCents = totals.DebitTotalInCents - totals.CreditTotalInCents };
     }
 
+    public async Task EnsureBalanceCoversAmountAsync(EnsureBalanceCoversAmountCommand input)
+    {
+        GetBalanceResult result = await GetCustomerAccountBalanceAsync(new GetBalanceQuery { AccountId = input.AccountId });
+
+        if (result.BalanceInCents < input.AmountInCents)
+        {
+            throw new InvalidOperationException("Cannot transfer more than your account balance");
+        }
+    }
+
     private static void EnsureBelongsToSameJournalEntry(List<CreateLedgerLineCommand> lines)
     {
         int journalEntryId = lines.First().JournalEntryId;

@@ -10,12 +10,33 @@ public class AccountService(IAccountRepository accountRepository) : IAccountServ
 {
     private readonly IAccountRepository _accountRepository = accountRepository;
 
+    public async Task EnsureAccountExistsAsync(GetAccountQuery input)
+    {
+        GetAccountResult? account = await _accountRepository.GetAsync(input);
+        EnsureAccountExists(account);
+    }
+
     public async Task<GetAccountResult> GetAsync(GetAccountQuery input)
     {
         GetAccountResult? account = await _accountRepository.GetAsync(input);
         EnsureAccountExists(account);
 
         return account;
+    }
+
+    public Task<GetAccountResult> GetBanksOwnAccountAsync()
+    {
+        return _accountRepository.GetBanksOwnAccountAsync();
+    }
+
+    public async Task EnsureNotBanksOwnAccountAsync(GetAccountQuery input)
+    {
+        GetAccountResult account = await _accountRepository.GetBanksOwnAccountAsync();
+
+        if (account.AccountId == input.AccountId)
+        {
+            throw new ArgumentException("The bank's own account cannot be used for this transaction");
+        }
     }
 
     private static void EnsureAccountExists([NotNull] GetAccountResult? account)

@@ -44,9 +44,30 @@ public class LedgerWorkflowTests(DatabaseFixture database)
     {
         await using KovaDbContext context = database.CreateContext();
         Transaction deposit = await LedgerTestData.SaveDepositAsync(context);
+
+        await Assert.ThrowsAsync<LedgerLinesCouldNotBeSavedException>(() => LedgerTestData.CreateWorkflowWhoseLedgerLinesCannotBeSaved(context).PostLedgerAsync(new PostLedgerCommand
+        {
+            TransactionId = deposit.Id,
+            SourceAccountId = deposit.SourceAccountId,
+            DestinationAccountId = deposit.DestinationAccountId,
+            AmountInCents = deposit.AmountInCents,
+            Description = "Test journal entry",
+            CreatedBy = deposit.InitiatedBy,
+        }));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.False(await freshContext.JournalEntries.AnyAsync(entry => entry.TransactionId == deposit.Id));
+        Assert.False(await freshContext.LedgerLines.AnyAsync(line => line.AccountId == deposit.DestinationAccountId));
+    }
+
+    [Fact]
+    public async Task An_entry_for_an_account_that_does_not_exist_is_rejected_and_nothing_is_saved()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Transaction deposit = await LedgerTestData.SaveDepositAsync(context);
         int accountIdThatDoesNotExist = int.MaxValue;
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => LedgerTestData.CreateWorkflow(context).PostLedgerAsync(new PostLedgerCommand
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LedgerTestData.CreateWorkflow(context).PostLedgerAsync(new PostLedgerCommand
         {
             TransactionId = deposit.Id,
             SourceAccountId = accountIdThatDoesNotExist,

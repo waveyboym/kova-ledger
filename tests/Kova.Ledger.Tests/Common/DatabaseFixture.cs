@@ -16,6 +16,12 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
         await using KovaDbContext context = CreateContext();
         await context.Database.MigrateAsync();
+        await KeepCustomerIdsApartFromAccountIdsAsync(context);
+    }
+
+    private static async Task KeepCustomerIdsApartFromAccountIdsAsync(KovaDbContext context)
+    {
+        await context.Database.ExecuteSqlRawAsync("DBCC CHECKIDENT ('Customers', RESEED, 1000000)");
     }
 
     public Task DisposeAsync() => _sqlServer.DisposeAsync().AsTask();

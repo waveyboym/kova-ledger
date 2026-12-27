@@ -7,7 +7,10 @@ public class DatabaseTransaction(IDbContextTransaction transaction) : IDatabaseT
 {
     private readonly IDbContextTransaction _transaction = transaction;
 
-    public Task CommitAsync() => _transaction.CommitAsync();
+    public Task CommitAsync()
+    {
+        return _transaction.CommitAsync();
+    }
 
     async ValueTask IAsyncDisposable.DisposeAsync()
     {

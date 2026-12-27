@@ -1,0 +1,9 @@
+using Kova.Ledger.Contracts.Transactions.Inputs;
+using Kova.Ledger.Contracts.Transactions.Outputs;
+
+namespace Kova.Ledger.Contracts.Transactions.Services;
+
+public interface ITransactionService
+{
+    public Task<CreateTransactionResult> CreateAsync(CreateTransactionCommand input);
+}

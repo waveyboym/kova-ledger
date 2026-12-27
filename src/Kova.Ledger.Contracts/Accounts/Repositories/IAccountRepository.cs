@@ -6,4 +6,5 @@ namespace Kova.Ledger.Contracts.Accounts.Repositories;
 public interface IAccountRepository
 {
     public Task<GetAccountResult?> GetAsync(GetAccountQuery input);
+    public Task<GetAccountResult> GetBanksOwnAccountAsync();
 }
