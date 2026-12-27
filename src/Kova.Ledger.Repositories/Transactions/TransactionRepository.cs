@@ -10,19 +10,21 @@ public class TransactionRepository(KovaDbContext database) : ITransactionReposit
 {
     public async Task<CreateTransactionResult> CreateAsync(CreateTransactionCommand input)
     {
+        TransactionStatus status = (TransactionStatus)input.Status;
+
         Transaction transaction = new()
         {
             PublicId = Guid.NewGuid(),
             IdempotencyKey = input.IdempotencyKey,
             Type = (TransactionType)input.Type,
-            Status = (TransactionStatus)input.Status,
+            Status = status,
             SourceAccountId = input.SourceAccountId,
             DestinationAccountId = input.DestinationAccountId,
             AmountInCents = input.AmountInCents,
             Description = input.Description,
             InitiatedBy = input.CustomerId,
             InitiatedAt = DateTime.UtcNow,
-            SettledAt = DateTime.UtcNow
+            SettledAt = status == TransactionStatus.Settled ? DateTime.UtcNow : null
         };
 
         database.Transactions.Add(transaction);
