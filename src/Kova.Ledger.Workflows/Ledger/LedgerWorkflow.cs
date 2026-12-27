@@ -21,7 +21,10 @@ public class LedgerWorkflow(
     private readonly IDatabaseTransactionStarter _databaseTransactions = databaseTransactions;
     public async Task<PostLedgerResult> PostLedgerAsync(PostLedgerCommand input)
     {
-        await using IDatabaseTransaction transaction = await _databaseTransactions.BeginAsync();
+        await _accountService.EnsureAccountExistsAsync(new GetAccountQuery { AccountId = input.SourceAccountId });
+        await _accountService.EnsureAccountExistsAsync(new GetAccountQuery { AccountId = input.DestinationAccountId });
+
+        await using IDatabaseTransaction databaseTransaction = await _databaseTransactions.BeginAsync();
 
         CreateJournalCommand createJournalInput = new()
         {
@@ -39,7 +42,7 @@ public class LedgerWorkflow(
         ];
         CreateLedgerLineResult createLineResult = await _ledgerLineService.CreateManyAsync(lines);
 
-        await transaction.CommitAsync();
+        await databaseTransaction.CommitAsync();
 
         return new PostLedgerResult
         {

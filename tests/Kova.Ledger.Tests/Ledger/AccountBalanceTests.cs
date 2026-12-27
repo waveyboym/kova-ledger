@@ -1,9 +1,6 @@
-using Kova.Ledger.Contracts.Ledger.Inputs;
-using Kova.Ledger.Contracts.Ledger.Outputs;
 using Kova.Ledger.Database;
 using Kova.Ledger.Entities.Accounts;
 using Kova.Ledger.Tests.Common;
-using Kova.Ledger.Workflows.Ledger;
 
 namespace Kova.Ledger.Tests.Ledger;
 
@@ -16,7 +13,7 @@ public class AccountBalanceTests(DatabaseFixture database)
         await using KovaDbContext context = database.CreateContext();
         Account customerAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
 
-        long balanceInCents = await GetBalanceInCentsAsync(context, customerAccount.Id);
+        long balanceInCents = await LedgerTestData.GetBalanceInCentsAsync(context, customerAccount.Id);
 
         Assert.Equal(0, balanceInCents);
     }
@@ -29,7 +26,7 @@ public class AccountBalanceTests(DatabaseFixture database)
         await LedgerTestData.DebitBankAndCreditCustomerAsync(context, customerAccount, amountInCents: 5000);
         await LedgerTestData.DebitCustomerAndCreditBankAsync(context, customerAccount, amountInCents: 2000);
 
-        long balanceInCents = await GetBalanceInCentsAsync(context, customerAccount.Id);
+        long balanceInCents = await LedgerTestData.GetBalanceInCentsAsync(context, customerAccount.Id);
 
         Assert.Equal(3000, balanceInCents);
     }
@@ -39,11 +36,11 @@ public class AccountBalanceTests(DatabaseFixture database)
     {
         await using KovaDbContext context = database.CreateContext();
         Account customerAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
-        long balanceBeforeInCents = await GetBalanceInCentsAsync(context, LedgerTestData.BankAccountId);
+        long balanceBeforeInCents = await LedgerTestData.GetBalanceInCentsAsync(context, LedgerTestData.BankAccountId);
         await LedgerTestData.DebitBankAndCreditCustomerAsync(context, customerAccount, amountInCents: 5000);
         await LedgerTestData.DebitCustomerAndCreditBankAsync(context, customerAccount, amountInCents: 2000);
 
-        long balanceAfterInCents = await GetBalanceInCentsAsync(context, LedgerTestData.BankAccountId);
+        long balanceAfterInCents = await LedgerTestData.GetBalanceInCentsAsync(context, LedgerTestData.BankAccountId);
 
         Assert.Equal(3000, balanceAfterInCents - balanceBeforeInCents);
     }
@@ -54,14 +51,6 @@ public class AccountBalanceTests(DatabaseFixture database)
         await using KovaDbContext context = database.CreateContext();
         int accountIdThatDoesNotExist = int.MaxValue;
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => GetBalanceInCentsAsync(context, accountIdThatDoesNotExist));
-    }
-
-    private static async Task<long> GetBalanceInCentsAsync(KovaDbContext context, int accountId)
-    {
-        LedgerWorkflow workflow = LedgerTestData.CreateWorkflow(context);
-        GetBalanceResult result = await workflow.GetBalanceAsync(new GetBalanceQuery { AccountId = accountId });
-
-        return result.BalanceInCents;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => LedgerTestData.GetBalanceInCentsAsync(context, accountIdThatDoesNotExist));
     }
 }

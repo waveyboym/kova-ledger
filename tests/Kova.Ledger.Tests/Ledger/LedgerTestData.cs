@@ -1,4 +1,6 @@
 using Kova.Ledger.Contracts.Ledger.Inputs;
+using Kova.Ledger.Contracts.Ledger.Outputs;
+using Kova.Ledger.Contracts.Ledger.Repositories;
 using Kova.Ledger.Database;
 using Kova.Ledger.Entities.Accounts;
 using Kova.Ledger.Entities.Customers;
@@ -18,11 +20,28 @@ internal static class LedgerTestData
 
     public static LedgerWorkflow CreateWorkflow(KovaDbContext context)
     {
+        return CreateWorkflow(context, new LedgerLineRepository(context));
+    }
+
+    public static LedgerWorkflow CreateWorkflowWhoseLedgerLinesCannotBeSaved(KovaDbContext context)
+    {
+        return CreateWorkflow(context, new LedgerLineRepositoryThatCannotSave(new LedgerLineRepository(context)));
+    }
+
+    public static LedgerWorkflow CreateWorkflow(KovaDbContext context, ILedgerLineRepository ledgerLineRepository)
+    {
         return new LedgerWorkflow(
             new JournalEntryService(new JournalEntryRepository(context)),
-            new LedgerLineService(new LedgerLineRepository(context)),
+            new LedgerLineService(ledgerLineRepository),
             new AccountService(new AccountRepository(context)),
             new DatabaseTransactionStarter(context));
+    }
+
+    public static async Task<long> GetBalanceInCentsAsync(KovaDbContext context, int accountId)
+    {
+        GetBalanceResult result = await CreateWorkflow(context).GetBalanceAsync(new GetBalanceQuery { AccountId = accountId });
+
+        return result.BalanceInCents;
     }
 
     public static async Task<Account> SaveCustomerAccountAsync(KovaDbContext context)
@@ -31,6 +50,14 @@ internal static class LedgerTestData
         Account customerAccount = new() { PublicId = Guid.NewGuid(), Customer = customer, OpenedAt = DateTime.UtcNow };
         context.Accounts.Add(customerAccount);
         await context.SaveChangesAsync();
+
+        return customerAccount;
+    }
+
+    public static async Task<Account> SaveCustomerAccountWithBalanceAsync(KovaDbContext context, long balanceInCents)
+    {
+        Account customerAccount = await SaveCustomerAccountAsync(context);
+        await DebitBankAndCreditCustomerAsync(context, customerAccount, balanceInCents);
 
         return customerAccount;
     }
