@@ -71,9 +71,10 @@ public class ConcurrentTransferTests(DatabaseFixture database)
 
     private async Task<List<InvalidOperationException>> TransferAllAtOnceAsync(List<CreateTransferCommand> transfers)
     {
-        List<KovaDbContext> contexts = await CreateContextsWithOpenConnectionsAsync(transfers.Count);
+        List<KovaDbContext> contexts = [];
         try
         {
+            await AddContextsWithOpenConnectionsAsync(contexts, transfers.Count);
             InvalidOperationException?[] outcomes = await Task.WhenAll(transfers.Select((transfer, number) => TransferOrGetRefusalAsync(contexts[number], transfer)));
 
             return [.. outcomes.OfType<InvalidOperationException>()];
@@ -87,17 +88,14 @@ public class ConcurrentTransferTests(DatabaseFixture database)
         }
     }
 
-    private async Task<List<KovaDbContext>> CreateContextsWithOpenConnectionsAsync(int count)
+    private async Task AddContextsWithOpenConnectionsAsync(List<KovaDbContext> contexts, int count)
     {
-        List<KovaDbContext> contexts = [];
         for (int number = 0; number < count; number++)
         {
             KovaDbContext context = database.CreateContext();
-            await context.Database.OpenConnectionAsync();
             contexts.Add(context);
+            await context.Database.OpenConnectionAsync();
         }
-
-        return contexts;
     }
 
     private static async Task<InvalidOperationException?> TransferOrGetRefusalAsync(KovaDbContext context, CreateTransferCommand transfer)
