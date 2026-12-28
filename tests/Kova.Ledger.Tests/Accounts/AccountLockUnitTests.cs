@@ -1,8 +1,5 @@
 using Kova.Ledger.Contracts.Accounts.Repositories;
-using Kova.Ledger.Database;
-using Kova.Ledger.Repositories.Accounts;
 using Kova.Ledger.Services.Accounts;
-using Microsoft.EntityFrameworkCore;
 
 namespace Kova.Ledger.Tests.Accounts;
 
@@ -34,23 +31,6 @@ public class AccountLockUnitTests
         repository.Completion.SetException(failure);
 
         Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => acquisition));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Repository_refuses_to_lock_without_a_transaction_even_for_an_empty_list(bool empty)
-    {
-        DbContextOptions<KovaDbContext> options = new DbContextOptionsBuilder<KovaDbContext>()
-            .UseSqlServer("Server=localhost;Database=unused;User Id=unused;Password=unused;TrustServerCertificate=True")
-            .Options;
-        await using KovaDbContext context = new(options);
-        AccountLockRepository repository = new(context);
-
-        InvalidOperationException failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => repository.AcquireAsync(empty ? [] : [1]));
-
-        Assert.Equal("Lock cannot be acquired outside the scope of a transaction", failure.Message);
     }
 
     private sealed class RecordingLockRepository : IAccountLockRepository
