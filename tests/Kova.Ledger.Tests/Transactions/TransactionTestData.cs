@@ -31,6 +31,7 @@ internal static class TransactionTestData
             LedgerTestData.CreateWorkflow(context, ledgerLineRepository),
             new TransactionService(new TransactionRepository(context)),
             new AccountService(new AccountRepository(context)),
+            new AccountLockService(new AccountLockRepository(context)),
             new DatabaseTransactionStarter(context));
     }
 }

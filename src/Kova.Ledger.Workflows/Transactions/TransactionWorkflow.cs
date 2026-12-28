@@ -18,12 +18,14 @@ public class TransactionWorkflow(
     ILedgerWorkflow ledgerWorkflow,
     ITransactionService transactionService,
     IAccountService accountService,
+    IAccountLockService accountLockService,
     IDatabaseTransactionStarter databaseTransactions) : ITransactionWorkflow
 {
     private readonly ILedgerLineService _ledgerLineService = ledgerLineService;
     private readonly ILedgerWorkflow _ledgerWorkflow = ledgerWorkflow;
     private readonly ITransactionService _transactionService = transactionService;
     private readonly IAccountService _accountService = accountService;
+    private readonly IAccountLockService _accountLockService = accountLockService;
     private readonly IDatabaseTransactionStarter _databaseTransactions = databaseTransactions;
     public async Task<CreateDepositResult> DepositAsync(CreateDepositCommand input)
     {
@@ -76,9 +78,11 @@ public class TransactionWorkflow(
         await _accountService.EnsureNotBanksOwnAccountAsync(new GetAccountQuery { AccountId = input.CreditAccountId });
         await _accountService.EnsureNotBanksOwnAccountAsync(new GetAccountQuery { AccountId = input.DebitAccountId });
 
-        await _ledgerLineService.EnsureBalanceCoversAmountAsync(new EnsureBalanceCoversAmountCommand { AccountId = input.DebitAccountId, AmountInCents = input.AmountInCents });
-
         await using IDatabaseTransaction databaseTransaction = await _databaseTransactions.BeginAsync();
+
+        await _accountLockService.AcquireAsync([input.DebitAccountId, input.CreditAccountId]);
+
+        await _ledgerLineService.EnsureBalanceCoversAmountAsync(new EnsureBalanceCoversAmountCommand { AccountId = input.DebitAccountId, AmountInCents = input.AmountInCents });
 
         GetAccountResult customerAccount = await _accountService.GetAsync(new GetAccountQuery { AccountId = input.DebitAccountId });
         int customerId = customerAccount.CustomerId ?? throw new ArgumentException("Account must belong to a customer");
