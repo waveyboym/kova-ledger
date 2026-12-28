@@ -31,6 +31,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         SqlConnectionStringBuilder connectionString = new(_sqlServer.GetConnectionString())
         {
             InitialCatalog = "KovaLedgerTests",
+            MaxPoolSize = 200,
         };
 
         DbContextOptions<KovaDbContext> options = new DbContextOptionsBuilder<KovaDbContext>()
