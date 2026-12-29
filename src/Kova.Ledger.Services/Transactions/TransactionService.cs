@@ -10,11 +10,16 @@ public class TransactionService(ITransactionRepository transactionRepository) : 
     private const long LargestAllowedAmountInCents = 9_999_999_999;
     private readonly ITransactionRepository _transactionRepository = transactionRepository;
 
-    public async Task<CreateTransactionResult> CreateAsync(CreateTransactionCommand input)
+    public async Task<CreateTransactionResult?> CreateAsync(CreateTransactionCommand input)
     {
         EnsureNotSelfTransaction(input.SourceAccountId, input.DestinationAccountId);
         EnsureAmountIsInRange(input.AmountInCents);
         return await _transactionRepository.CreateAsync(input);
+    }
+
+    public async Task<GetTransactionResult?> GetAsync(GetTransactionCommand input)
+    {
+        return await _transactionRepository.GetAsync(input);
     }
 
     private static void EnsureAmountIsInRange(long amountInCents)

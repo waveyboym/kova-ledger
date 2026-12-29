@@ -12,6 +12,7 @@ namespace Kova.Ledger.Tests.Transactions;
 public class ConcurrentTransferTests(DatabaseFixture database)
 {
     private const long TransferAmountInCents = 100;
+    private const string BalanceRefusalMessage = "Cannot transfer more than your account balance";
 
     [Fact]
     public async Task Exactly_fifty_of_one_hundred_transfers_at_once_settle_when_the_sender_can_afford_fifty()
@@ -71,31 +72,9 @@ public class ConcurrentTransferTests(DatabaseFixture database)
 
     private async Task<List<InvalidOperationException>> TransferAllAtOnceAsync(List<CreateTransferCommand> transfers)
     {
-        List<KovaDbContext> contexts = [];
-        try
-        {
-            await AddContextsWithOpenConnectionsAsync(contexts, transfers.Count);
-            InvalidOperationException?[] outcomes = await Task.WhenAll(transfers.Select((transfer, number) => TransferOrGetRefusalAsync(contexts[number], transfer)));
+        InvalidOperationException?[] outcomes = await database.RunAtOnceAsync(transfers, TransferOrGetRefusalAsync);
 
-            return [.. outcomes.OfType<InvalidOperationException>()];
-        }
-        finally
-        {
-            foreach (KovaDbContext context in contexts)
-            {
-                await context.DisposeAsync();
-            }
-        }
-    }
-
-    private async Task AddContextsWithOpenConnectionsAsync(List<KovaDbContext> contexts, int count)
-    {
-        for (int number = 0; number < count; number++)
-        {
-            KovaDbContext context = database.CreateContext();
-            contexts.Add(context);
-            await context.Database.OpenConnectionAsync();
-        }
+        return [.. outcomes.OfType<InvalidOperationException>()];
     }
 
     private static async Task<InvalidOperationException?> TransferOrGetRefusalAsync(KovaDbContext context, CreateTransferCommand transfer)
@@ -106,7 +85,7 @@ public class ConcurrentTransferTests(DatabaseFixture database)
 
             return null;
         }
-        catch (InvalidOperationException refusal)
+        catch (InvalidOperationException refusal) when (refusal.Message == BalanceRefusalMessage)
         {
             return refusal;
         }

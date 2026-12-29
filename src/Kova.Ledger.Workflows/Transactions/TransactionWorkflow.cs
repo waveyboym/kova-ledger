@@ -27,10 +27,11 @@ public class TransactionWorkflow(
     private readonly IAccountService _accountService = accountService;
     private readonly IAccountLockService _accountLockService = accountLockService;
     private readonly IDatabaseTransactionStarter _databaseTransactions = databaseTransactions;
+
     public async Task<CreateDepositResult> DepositAsync(CreateDepositCommand input)
     {
-        await _accountService.EnsureAccountExistsAsync(new GetAccountQuery { AccountId = input.CreditAccountId });
-        await _accountService.EnsureNotBanksOwnAccountAsync(new GetAccountQuery { AccountId = input.CreditAccountId });
+        await _accountService.EnsureAccountExistsAsync(new GetAccountCommand { AccountId = input.CreditAccountId });
+        await _accountService.EnsureNotBanksOwnAccountAsync(new GetAccountCommand { AccountId = input.CreditAccountId });
 
         await using IDatabaseTransaction databaseTransaction = await _databaseTransactions.BeginAsync();
 
@@ -48,11 +49,25 @@ public class TransactionWorkflow(
             Description = input.Description
         };
 
-        CreateTransactionResult transactionResult = await _transactionService.CreateAsync(createTransactionInput);
+        CreateTransactionResult? createTransactionResult = await _transactionService.CreateAsync(createTransactionInput);
+
+        if (createTransactionResult == null)
+        {
+            GetTransactionCommand getTransactionInput = new()
+            {
+                IdempotencyKey = input.IdempotencyKey
+            };
+            GetTransactionResult getTransactionResult = await _transactionService.GetAsync(getTransactionInput) ?? throw new InvalidOperationException("Transaction does not exist and exists at the same time");
+
+            return new CreateDepositResult
+            {
+                TransactionId = getTransactionResult.TransactionId
+            };
+        }
 
         PostLedgerCommand postLedgerInput = new()
         {
-            TransactionId = transactionResult.TransactionId,
+            TransactionId = createTransactionResult.TransactionId,
             AmountInCents = input.AmountInCents,
             CreatedBy = input.CustomerId,
             SourceAccountId = bankAccount.AccountId,
@@ -66,25 +81,23 @@ public class TransactionWorkflow(
 
         return new CreateDepositResult
         {
-            TransactionId = transactionResult.TransactionId
+            TransactionId = createTransactionResult.TransactionId
         };
     }
 
     public async Task<CreateTransferResult> TransferAsync(CreateTransferCommand input)
     {
-        await _accountService.EnsureAccountExistsAsync(new GetAccountQuery { AccountId = input.CreditAccountId });
-        await _accountService.EnsureAccountExistsAsync(new GetAccountQuery { AccountId = input.DebitAccountId });
+        await _accountService.EnsureAccountExistsAsync(new GetAccountCommand { AccountId = input.CreditAccountId });
+        await _accountService.EnsureAccountExistsAsync(new GetAccountCommand { AccountId = input.DebitAccountId });
 
-        await _accountService.EnsureNotBanksOwnAccountAsync(new GetAccountQuery { AccountId = input.CreditAccountId });
-        await _accountService.EnsureNotBanksOwnAccountAsync(new GetAccountQuery { AccountId = input.DebitAccountId });
+        await _accountService.EnsureNotBanksOwnAccountAsync(new GetAccountCommand { AccountId = input.CreditAccountId });
+        await _accountService.EnsureNotBanksOwnAccountAsync(new GetAccountCommand { AccountId = input.DebitAccountId });
 
         await using IDatabaseTransaction databaseTransaction = await _databaseTransactions.BeginAsync();
 
         await _accountLockService.AcquireAsync([input.DebitAccountId, input.CreditAccountId]);
 
-        await _ledgerLineService.EnsureBalanceCoversAmountAsync(new EnsureBalanceCoversAmountCommand { AccountId = input.DebitAccountId, AmountInCents = input.AmountInCents });
-
-        GetAccountResult customerAccount = await _accountService.GetAsync(new GetAccountQuery { AccountId = input.DebitAccountId });
+        GetAccountResult customerAccount = await _accountService.GetAsync(new GetAccountCommand { AccountId = input.DebitAccountId });
         int customerId = customerAccount.CustomerId ?? throw new ArgumentException("Account must belong to a customer");
 
         CreateTransactionCommand createTransactionInput = new()
@@ -99,7 +112,23 @@ public class TransactionWorkflow(
             Description = input.Description
         };
 
-        CreateTransactionResult transactionResult = await _transactionService.CreateAsync(createTransactionInput);
+        CreateTransactionResult? transactionResult = await _transactionService.CreateAsync(createTransactionInput);
+
+        if (transactionResult == null)
+        {
+            GetTransactionCommand getTransactionInput = new()
+            {
+                IdempotencyKey = input.IdempotencyKey
+            };
+            GetTransactionResult getTransactionResult = await _transactionService.GetAsync(getTransactionInput) ?? throw new InvalidOperationException("Transaction does not exist and exists at the same time");
+
+            return new CreateTransferResult
+            {
+                TransactionId = getTransactionResult.TransactionId
+            };
+        }
+
+        await _ledgerLineService.EnsureBalanceCoversAmountAsync(new EnsureBalanceCoversAmountCommand { AccountId = input.DebitAccountId, AmountInCents = input.AmountInCents });
 
         PostLedgerCommand postLedgerInput = new()
         {

@@ -1,6 +1,6 @@
 namespace Kova.Ledger.Contracts.Accounts.Inputs;
 
-public class GetAccountQuery
+public class GetAccountCommand
 {
     public int AccountId { get; set; }
 }

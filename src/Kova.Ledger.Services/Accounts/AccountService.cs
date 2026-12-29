@@ -10,13 +10,13 @@ public class AccountService(IAccountRepository accountRepository) : IAccountServ
 {
     private readonly IAccountRepository _accountRepository = accountRepository;
 
-    public async Task EnsureAccountExistsAsync(GetAccountQuery input)
+    public async Task EnsureAccountExistsAsync(GetAccountCommand input)
     {
         GetAccountResult? account = await _accountRepository.GetAsync(input);
         EnsureAccountExists(account);
     }
 
-    public async Task<GetAccountResult> GetAsync(GetAccountQuery input)
+    public async Task<GetAccountResult> GetAsync(GetAccountCommand input)
     {
         GetAccountResult? account = await _accountRepository.GetAsync(input);
         EnsureAccountExists(account);
@@ -29,7 +29,7 @@ public class AccountService(IAccountRepository accountRepository) : IAccountServ
         return _accountRepository.GetBanksOwnAccountAsync();
     }
 
-    public async Task EnsureNotBanksOwnAccountAsync(GetAccountQuery input)
+    public async Task EnsureNotBanksOwnAccountAsync(GetAccountCommand input)
     {
         GetAccountResult account = await _accountRepository.GetBanksOwnAccountAsync();
 

@@ -21,8 +21,8 @@ public class LedgerWorkflow(
     private readonly IDatabaseTransactionStarter _databaseTransactions = databaseTransactions;
     public async Task<PostLedgerResult> PostLedgerAsync(PostLedgerCommand input)
     {
-        await _accountService.EnsureAccountExistsAsync(new GetAccountQuery { AccountId = input.SourceAccountId });
-        await _accountService.EnsureAccountExistsAsync(new GetAccountQuery { AccountId = input.DestinationAccountId });
+        await _accountService.EnsureAccountExistsAsync(new GetAccountCommand { AccountId = input.SourceAccountId });
+        await _accountService.EnsureAccountExistsAsync(new GetAccountCommand { AccountId = input.DestinationAccountId });
 
         await using IDatabaseTransaction databaseTransaction = await _databaseTransactions.BeginAsync();
 
@@ -53,7 +53,7 @@ public class LedgerWorkflow(
 
     public async Task<GetBalanceResult> GetBalanceAsync(GetBalanceQuery input)
     {
-        GetAccountResult account = await _accountService.GetAsync(new GetAccountQuery { AccountId = input.AccountId });
+        GetAccountResult account = await _accountService.GetAsync(new GetAccountCommand { AccountId = input.AccountId });
         bool isBankAccount = account.CustomerId is null;
 
         if (isBankAccount)
