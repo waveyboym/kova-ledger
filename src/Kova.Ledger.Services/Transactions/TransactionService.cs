@@ -10,11 +10,24 @@ public class TransactionService(ITransactionRepository transactionRepository) : 
     private const long LargestAllowedAmountInCents = 9_999_999_999;
     private readonly ITransactionRepository _transactionRepository = transactionRepository;
 
-    public async Task<CreateTransactionResult> CreateAsync(CreateTransactionCommand input)
+    public async Task<CreateTransactionResult?> CreateAsync(CreateTransactionCommand input)
     {
         EnsureNotSelfTransaction(input.SourceAccountId, input.DestinationAccountId);
         EnsureAmountIsInRange(input.AmountInCents);
         return await _transactionRepository.CreateAsync(input);
+    }
+
+    public async Task<GetTransactionResult> GetAsync(GetTransactionCommand input)
+    {
+        return await _transactionRepository.GetAsync(input) ?? throw new InvalidOperationException("Transaction does not exist and exists at the same time");
+    }
+
+    public void EnsureRepeatMatchesOriginal(CreateTransactionCommand repeat, GetTransactionResult original)
+    {
+        if (repeat.AmountInCents != original.AmountInCents || repeat.DestinationAccountId != original.DestinationAccountId || repeat.SourceAccountId != original.SourceAccountId || repeat.CustomerId != original.InitiatedBy)
+        {
+            throw new InvalidOperationException("Cannot repeat a different transaction with an existing idempotency key");
+        }
     }
 
     private static void EnsureAmountIsInRange(long amountInCents)

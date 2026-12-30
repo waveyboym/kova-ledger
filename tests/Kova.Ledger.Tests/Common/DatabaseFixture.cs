@@ -40,4 +40,27 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
         return new KovaDbContext(options);
     }
+
+    public async Task<TResult[]> RunAtOnceAsync<TInput, TResult>(List<TInput> inputs, Func<KovaDbContext, TInput, Task<TResult>> action)
+    {
+        List<KovaDbContext> contexts = [];
+        try
+        {
+            for (int number = 0; number < inputs.Count; number++)
+            {
+                KovaDbContext context = CreateContext();
+                contexts.Add(context);
+                await context.Database.OpenConnectionAsync();
+            }
+
+            return await Task.WhenAll(inputs.Select((input, number) => action(contexts[number], input)));
+        }
+        finally
+        {
+            foreach (KovaDbContext context in contexts)
+            {
+                await context.DisposeAsync();
+            }
+        }
+    }
 }

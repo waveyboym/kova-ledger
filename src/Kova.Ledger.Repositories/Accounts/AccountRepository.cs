@@ -9,7 +9,7 @@ namespace Kova.Ledger.Repositories.Accounts;
 
 public class AccountRepository(KovaDbContext database) : IAccountRepository
 {
-    public async Task<GetAccountResult?> GetAsync(GetAccountQuery input)
+    public async Task<GetAccountResult?> GetAsync(GetAccountCommand input)
     {
         Account? account = await database.Accounts.FindAsync(input.AccountId);
         if (account is null)

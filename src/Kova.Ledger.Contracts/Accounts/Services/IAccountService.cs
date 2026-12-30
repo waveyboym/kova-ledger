@@ -5,8 +5,8 @@ namespace Kova.Ledger.Contracts.Accounts.Services;
 
 public interface IAccountService
 {
-    public Task EnsureAccountExistsAsync(GetAccountQuery input);
-    public Task<GetAccountResult> GetAsync(GetAccountQuery input);
+    public Task EnsureAccountExistsAsync(GetAccountCommand input);
+    public Task<GetAccountResult> GetAsync(GetAccountCommand input);
     public Task<GetAccountResult> GetBanksOwnAccountAsync();
-    public Task EnsureNotBanksOwnAccountAsync(GetAccountQuery input);
+    public Task EnsureNotBanksOwnAccountAsync(GetAccountCommand input);
 }

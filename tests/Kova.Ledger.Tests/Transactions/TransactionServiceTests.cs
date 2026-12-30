@@ -22,7 +22,7 @@ public class TransactionServiceTests(DatabaseFixture database)
         Account receiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
         TransactionService transactionService = new(new TransactionRepository(context));
 
-        CreateTransactionResult result = await transactionService.CreateAsync(new CreateTransactionCommand
+        CreateTransactionResult? result = await transactionService.CreateAsync(new CreateTransactionCommand
         {
             Type = Contracts.Transactions.Enums.TransactionType.TransferInternal,
             Status = Contracts.Transactions.Enums.TransactionStatus.Initiated,
@@ -35,6 +35,7 @@ public class TransactionServiceTests(DatabaseFixture database)
         });
 
         await using KovaDbContext freshContext = database.CreateContext();
+        Assert.NotNull(result);
         Transaction savedTransaction = await freshContext.Transactions.SingleAsync(transaction => transaction.Id == result.TransactionId);
 
         Assert.Equal(TransactionStatus.Initiated, savedTransaction.Status);

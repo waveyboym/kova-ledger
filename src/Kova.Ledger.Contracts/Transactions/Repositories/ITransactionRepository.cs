@@ -5,5 +5,6 @@ namespace Kova.Ledger.Contracts.Transactions.Repositories;
 
 public interface ITransactionRepository
 {
-    public Task<CreateTransactionResult> CreateAsync(CreateTransactionCommand input);
+    public Task<CreateTransactionResult?> CreateAsync(CreateTransactionCommand input);
+    public Task<GetTransactionResult?> GetAsync(GetTransactionCommand input);
 }
