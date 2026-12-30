@@ -40,7 +40,7 @@ public class TransactionWorkflow(
         CreateTransactionCommand createTransactionInput = new()
         {
             Type = TransactionType.Deposit,
-            Status = TransactionStatus.Settled,
+            Status = TransactionStatus.Initiated,
             CustomerId = input.CustomerId,
             SourceAccountId = bankAccount.AccountId,
             DestinationAccountId = input.CreditAccountId,
@@ -73,6 +73,7 @@ public class TransactionWorkflow(
         };
 
         await _ledgerWorkflow.PostLedgerAsync(postLedgerInput);
+        await _transactionService.SettleTransactionAsync(new SettleTransactionCommand { IdempotencyKey = input.IdempotencyKey });
 
         await databaseTransaction.CommitAsync();
 
@@ -100,7 +101,7 @@ public class TransactionWorkflow(
         CreateTransactionCommand createTransactionInput = new()
         {
             Type = TransactionType.TransferInternal,
-            Status = TransactionStatus.Settled,
+            Status = TransactionStatus.Initiated,
             CustomerId = customerId,
             SourceAccountId = input.DebitAccountId,
             DestinationAccountId = input.CreditAccountId,
@@ -115,6 +116,7 @@ public class TransactionWorkflow(
         {
             GetTransactionResult originalTransaction = await _transactionService.GetAsync(new GetTransactionCommand { IdempotencyKey = input.IdempotencyKey });
             _transactionService.EnsureRepeatMatchesOriginal(createTransactionInput, originalTransaction);
+            _transactionService.EnsureTransactionHasNotPreviouslyFailed(createTransactionInput, originalTransaction);
 
             return new CreateTransferResult
             {
@@ -122,7 +124,14 @@ public class TransactionWorkflow(
             };
         }
 
-        await _ledgerLineService.EnsureBalanceCoversAmountAsync(new EnsureBalanceCoversAmountCommand { AccountId = input.DebitAccountId, AmountInCents = input.AmountInCents });
+        bool hasBalance = await _ledgerLineService.HasBalanceAsync(new HasBalanceCommand { AccountId = input.DebitAccountId, AmountInCents = input.AmountInCents });
+
+        if (!hasBalance)
+        {
+            await _transactionService.FailTransactionAsync(new FailTransactionCommand { IdempotencyKey = input.IdempotencyKey, FailureReason = "insufficient funds" });
+            await databaseTransaction.CommitAsync();
+            throw new InvalidOperationException("Transaction failed due to insufficient funds");
+        }
 
         PostLedgerCommand postLedgerInput = new()
         {
@@ -135,6 +144,7 @@ public class TransactionWorkflow(
         };
 
         await _ledgerWorkflow.PostLedgerAsync(postLedgerInput);
+        await _transactionService.SettleTransactionAsync(new SettleTransactionCommand { IdempotencyKey = input.IdempotencyKey });
 
         await databaseTransaction.CommitAsync();
 

@@ -7,4 +7,6 @@ public interface ITransactionRepository
 {
     public Task<CreateTransactionResult?> CreateAsync(CreateTransactionCommand input);
     public Task<GetTransactionResult?> GetAsync(GetTransactionCommand input);
+    public Task SettleTransactionAsync(SettleTransactionCommand input);
+    public Task FailTransactionAsync(FailTransactionCommand input);
 }

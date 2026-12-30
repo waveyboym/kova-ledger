@@ -12,7 +12,7 @@ namespace Kova.Ledger.Tests.Transactions;
 public class ConcurrentTransferTests(DatabaseFixture database)
 {
     private const long TransferAmountInCents = 100;
-    private const string BalanceRefusalMessage = "Cannot transfer more than your account balance";
+    private const string BalanceRefusalReason = "insufficient funds";
 
     [Fact]
     public async Task Exactly_fifty_of_one_hundred_transfers_at_once_settle_when_the_sender_can_afford_fifty()
@@ -33,6 +33,25 @@ public class ConcurrentTransferTests(DatabaseFixture database)
         Assert.Equal(50, refusals.Count);
         Assert.Equal(0, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
         Assert.Equal(50 * TransferAmountInCents, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
+    }
+
+    [Fact]
+    public async Task Fifty_of_one_hundred_transfers_at_once_are_saved_as_failed_when_the_sender_can_afford_fifty()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account senderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 50 * TransferAmountInCents);
+        Account receiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        List<CreateTransferCommand> transfers = [];
+        for (int number = 0; number < 100; number++)
+        {
+            transfers.Add(TransferBetween(senderAccount, receiverAccount));
+        }
+
+        await TransferAllAtOnceAsync(transfers);
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(50, await CountSettledTransfersFromAsync(freshContext, senderAccount));
+        Assert.Equal(50, await CountFailedTransfersFromAsync(freshContext, senderAccount));
     }
 
     [Fact]
@@ -85,7 +104,7 @@ public class ConcurrentTransferTests(DatabaseFixture database)
 
             return null;
         }
-        catch (InvalidOperationException refusal) when (refusal.Message == BalanceRefusalMessage)
+        catch (InvalidOperationException refusal) when (refusal.Message.Contains(BalanceRefusalReason, StringComparison.OrdinalIgnoreCase))
         {
             return refusal;
         }
@@ -94,5 +113,10 @@ public class ConcurrentTransferTests(DatabaseFixture database)
     private static Task<int> CountSettledTransfersFromAsync(KovaDbContext context, Account senderAccount)
     {
         return context.Transactions.CountAsync(transaction => transaction.SourceAccountId == senderAccount.Id && transaction.Status == TransactionStatus.Settled);
+    }
+
+    private static Task<int> CountFailedTransfersFromAsync(KovaDbContext context, Account senderAccount)
+    {
+        return context.Transactions.CountAsync(transaction => transaction.SourceAccountId == senderAccount.Id && transaction.Status == TransactionStatus.Failed);
     }
 }
