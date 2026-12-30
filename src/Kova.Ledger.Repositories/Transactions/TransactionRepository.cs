@@ -58,7 +58,10 @@ public class TransactionRepository(KovaDbContext database) : ITransactionReposit
 
         return new GetTransactionResult
         {
-            TransactionId = transaction.Id
+            TransactionId = transaction.Id,
+            SourceAccountId = transaction.SourceAccountId,
+            DestinationAccountId = transaction.DestinationAccountId,
+            AmountInCents = transaction.AmountInCents
         };
     }
 

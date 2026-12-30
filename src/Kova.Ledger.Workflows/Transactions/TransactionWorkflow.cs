@@ -58,6 +58,7 @@ public class TransactionWorkflow(
                 IdempotencyKey = input.IdempotencyKey
             };
             GetTransactionResult getTransactionResult = await _transactionService.GetAsync(getTransactionInput) ?? throw new InvalidOperationException("Transaction does not exist and exists at the same time");
+            EnsureTransactionIsValid(getTransactionResult.AmountInCents, input.AmountInCents, getTransactionResult.DestinationAccountId, input.CreditAccountId, getTransactionResult.SourceAccountId, bankAccount.AccountId);
 
             return new CreateDepositResult
             {
@@ -121,6 +122,7 @@ public class TransactionWorkflow(
                 IdempotencyKey = input.IdempotencyKey
             };
             GetTransactionResult getTransactionResult = await _transactionService.GetAsync(getTransactionInput) ?? throw new InvalidOperationException("Transaction does not exist and exists at the same time");
+            EnsureTransactionIsValid(getTransactionResult.AmountInCents, input.AmountInCents, getTransactionResult.DestinationAccountId, input.CreditAccountId, getTransactionResult.SourceAccountId, input.DebitAccountId);
 
             return new CreateTransferResult
             {
@@ -148,5 +150,13 @@ public class TransactionWorkflow(
         {
             TransactionId = transactionResult.TransactionId
         };
+    }
+
+    private static void EnsureTransactionIsValid(long amountInCents, long inputAmountInCents, int destinationAccountId, int inputCreditAccountId, int sourceAccountId, int inputDebitAccountId)
+    {
+        if (amountInCents != inputAmountInCents || destinationAccountId != inputCreditAccountId || sourceAccountId != inputDebitAccountId)
+        {
+            throw new InvalidOperationException("Cannot repeat a different transaction with an existing idempotency key");
+        }
     }
 }

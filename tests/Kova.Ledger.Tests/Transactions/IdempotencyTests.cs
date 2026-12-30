@@ -154,6 +154,131 @@ public class IdempotencyTests(DatabaseFixture database)
         Assert.Equal(1, receiversThatWerePaid);
     }
 
+    [Fact]
+    public async Task A_key_reused_for_a_transfer_to_a_different_receiver_is_refused_and_moves_no_money()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account senderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 5000);
+        Account firstReceiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        Account otherReceiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        CreateTransferCommand firstTransfer = TransferBetween(senderAccount, firstReceiverAccount, amountInCents: 2000);
+        CreateTransferCommand otherTransfer = TransferBetween(senderAccount, otherReceiverAccount, amountInCents: 2000);
+        otherTransfer.IdempotencyKey = firstTransfer.IdempotencyKey;
+        await TransferAsync(firstTransfer);
+
+        await AssertRefusedAsync(() => TransferAsync(otherTransfer));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(1, await CountSettledTransactionsWithKeyAsync(freshContext, firstTransfer.IdempotencyKey));
+        Assert.Equal(3000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
+        Assert.Equal(2000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, firstReceiverAccount.Id));
+        Assert.Equal(0, await LedgerTestData.GetBalanceInCentsAsync(freshContext, otherReceiverAccount.Id));
+    }
+
+    [Fact]
+    public async Task A_key_reused_for_a_transfer_from_a_different_sender_is_refused_and_moves_no_money()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account firstSenderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 5000);
+        Account otherSenderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 5000);
+        Account receiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        CreateTransferCommand firstTransfer = TransferBetween(firstSenderAccount, receiverAccount, amountInCents: 2000);
+        CreateTransferCommand otherTransfer = TransferBetween(otherSenderAccount, receiverAccount, amountInCents: 2000);
+        otherTransfer.IdempotencyKey = firstTransfer.IdempotencyKey;
+        await TransferAsync(firstTransfer);
+
+        await AssertRefusedAsync(() => TransferAsync(otherTransfer));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(1, await CountSettledTransactionsWithKeyAsync(freshContext, firstTransfer.IdempotencyKey));
+        Assert.Equal(3000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, firstSenderAccount.Id));
+        Assert.Equal(5000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, otherSenderAccount.Id));
+        Assert.Equal(2000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
+    }
+
+    [Fact]
+    public async Task A_key_reused_for_a_transfer_of_a_different_amount_is_refused_and_moves_no_money()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account senderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 5000);
+        Account receiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        CreateTransferCommand firstTransfer = TransferBetween(senderAccount, receiverAccount, amountInCents: 2000);
+        CreateTransferCommand otherTransfer = TransferBetween(senderAccount, receiverAccount, amountInCents: 1000);
+        otherTransfer.IdempotencyKey = firstTransfer.IdempotencyKey;
+        await TransferAsync(firstTransfer);
+
+        await AssertRefusedAsync(() => TransferAsync(otherTransfer));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(1, await CountSettledTransactionsWithKeyAsync(freshContext, firstTransfer.IdempotencyKey));
+        Assert.Equal(3000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
+        Assert.Equal(2000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
+    }
+
+    [Fact]
+    public async Task A_key_reused_for_a_deposit_of_a_different_amount_is_refused_and_adds_no_money()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account customerAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        CreateDepositCommand firstDeposit = DepositInto(customerAccount, amountInCents: 5000);
+        CreateDepositCommand otherDeposit = DepositInto(customerAccount, amountInCents: 100);
+        otherDeposit.IdempotencyKey = firstDeposit.IdempotencyKey;
+        await DepositAsync(firstDeposit);
+
+        await AssertRefusedAsync(() => DepositAsync(otherDeposit));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(1, await CountSettledTransactionsWithKeyAsync(freshContext, firstDeposit.IdempotencyKey));
+        Assert.Equal(5000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, customerAccount.Id));
+    }
+
+    [Fact]
+    public async Task A_key_reused_for_a_deposit_into_a_different_account_is_refused_and_adds_no_money()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account firstCustomerAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        Account otherCustomerAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        CreateDepositCommand firstDeposit = DepositInto(firstCustomerAccount, amountInCents: 5000);
+        CreateDepositCommand otherDeposit = DepositInto(otherCustomerAccount, amountInCents: 5000);
+        otherDeposit.IdempotencyKey = firstDeposit.IdempotencyKey;
+        await DepositAsync(firstDeposit);
+
+        await AssertRefusedAsync(() => DepositAsync(otherDeposit));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(1, await CountSettledTransactionsWithKeyAsync(freshContext, firstDeposit.IdempotencyKey));
+        Assert.Equal(5000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, firstCustomerAccount.Id));
+        Assert.Equal(0, await LedgerTestData.GetBalanceInCentsAsync(freshContext, otherCustomerAccount.Id));
+    }
+
+    [Fact]
+    public async Task A_transfers_key_reused_for_a_deposit_into_its_receiver_is_refused_and_adds_no_money()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account senderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 5000);
+        Account receiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        CreateTransferCommand transfer = TransferBetween(senderAccount, receiverAccount, amountInCents: 2000);
+        CreateDepositCommand deposit = DepositInto(receiverAccount, amountInCents: 2000);
+        deposit.IdempotencyKey = transfer.IdempotencyKey;
+        await TransferAsync(transfer);
+
+        await AssertRefusedAsync(() => DepositAsync(deposit));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(1, await CountSettledTransactionsWithKeyAsync(freshContext, transfer.IdempotencyKey));
+        Assert.Equal(3000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
+        Assert.Equal(2000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
+    }
+
+    private static async Task AssertRefusedAsync(Func<Task> request)
+    {
+        Exception refusal = await Assert.ThrowsAnyAsync<Exception>(request);
+
+        Assert.True(
+            refusal is ArgumentException or InvalidOperationException,
+            $"Expected the request to be refused, but it failed with {refusal.GetType().Name}: {refusal.Message}");
+    }
+
     private static async Task<bool> TransferOrBeRefusedAsync(KovaDbContext context, CreateTransferCommand transfer)
     {
         try
