@@ -26,7 +26,6 @@ public class TransactionRepository(KovaDbContext database) : ITransactionReposit
             Description = input.Description,
             InitiatedBy = input.CustomerId,
             InitiatedAt = DateTime.UtcNow,
-            SettledAt = status == TransactionStatus.Settled ? DateTime.UtcNow : null
         };
 
         try
@@ -62,8 +61,27 @@ public class TransactionRepository(KovaDbContext database) : ITransactionReposit
             SourceAccountId = transaction.SourceAccountId,
             DestinationAccountId = transaction.DestinationAccountId,
             AmountInCents = transaction.AmountInCents,
-            InitiatedBy = transaction.InitiatedBy
+            InitiatedBy = transaction.InitiatedBy,
+            Status = (Contracts.Transactions.Enums.TransactionStatus)transaction.Status,
+            FailureReason = transaction.FailureReason
         };
+    }
+
+    public async Task SettleTransactionAsync(SettleTransactionCommand input)
+    {
+        await database.Transactions.Where(transaction => transaction.IdempotencyKey == input.IdempotencyKey)
+            .ExecuteUpdateAsync(setters => setters
+            .SetProperty(transaction => transaction.Status, TransactionStatus.Settled)
+            .SetProperty(transaction => transaction.SettledAt, DateTime.UtcNow));
+    }
+
+    public async Task FailTransactionAsync(FailTransactionCommand input)
+    {
+        await database.Transactions.Where(transaction => transaction.IdempotencyKey == input.IdempotencyKey)
+            .ExecuteUpdateAsync(setters => setters
+            .SetProperty(transaction => transaction.Status, TransactionStatus.Failed)
+            .SetProperty(transaction => transaction.FailedAt, DateTime.UtcNow)
+            .SetProperty(transaction => transaction.FailureReason, input.FailureReason));
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException ex) => ex.InnerException is SqlException { Number: 2601 };
