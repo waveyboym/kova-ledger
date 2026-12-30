@@ -24,7 +24,7 @@ public class TransactionService(ITransactionRepository transactionRepository) : 
 
     public void EnsureRepeatMatchesOriginal(CreateTransactionCommand repeat, GetTransactionResult original)
     {
-        if (repeat.AmountInCents != original.AmountInCents || repeat.DestinationAccountId != original.DestinationAccountId || repeat.SourceAccountId != original.SourceAccountId)
+        if (repeat.AmountInCents != original.AmountInCents || repeat.DestinationAccountId != original.DestinationAccountId || repeat.SourceAccountId != original.SourceAccountId || repeat.CustomerId != original.InitiatedBy)
         {
             throw new InvalidOperationException("Cannot repeat a different transaction with an existing idempotency key");
         }

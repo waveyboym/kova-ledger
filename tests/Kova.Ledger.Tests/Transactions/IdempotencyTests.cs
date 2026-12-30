@@ -252,6 +252,25 @@ public class IdempotencyTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task A_key_reused_for_a_deposit_by_a_different_customer_is_refused_and_adds_no_money()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account customerAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        Account otherCustomersAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        CreateDepositCommand firstDeposit = DepositInto(customerAccount, amountInCents: 5000);
+        CreateDepositCommand otherDeposit = DepositInto(customerAccount, amountInCents: 5000);
+        otherDeposit.CustomerId = otherCustomersAccount.CustomerId!.Value;
+        otherDeposit.IdempotencyKey = firstDeposit.IdempotencyKey;
+        await DepositAsync(firstDeposit);
+
+        await AssertRefusedAsync(() => DepositAsync(otherDeposit));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(1, await CountSettledTransactionsWithKeyAsync(freshContext, firstDeposit.IdempotencyKey));
+        Assert.Equal(5000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, customerAccount.Id));
+    }
+
+    [Fact]
     public async Task A_transfers_key_reused_for_a_deposit_into_its_receiver_is_refused_and_adds_no_money()
     {
         await using KovaDbContext context = database.CreateContext();
