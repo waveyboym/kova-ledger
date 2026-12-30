@@ -17,9 +17,17 @@ public class TransactionService(ITransactionRepository transactionRepository) : 
         return await _transactionRepository.CreateAsync(input);
     }
 
-    public async Task<GetTransactionResult?> GetAsync(GetTransactionCommand input)
+    public async Task<GetTransactionResult> GetAsync(GetTransactionCommand input)
     {
-        return await _transactionRepository.GetAsync(input);
+        return await _transactionRepository.GetAsync(input) ?? throw new InvalidOperationException("Transaction does not exist and exists at the same time");
+    }
+
+    public void EnsureRepeatMatchesOriginal(CreateTransactionCommand repeat, GetTransactionResult original)
+    {
+        if (repeat.AmountInCents != original.AmountInCents || repeat.DestinationAccountId != original.DestinationAccountId || repeat.SourceAccountId != original.SourceAccountId)
+        {
+            throw new InvalidOperationException("Cannot repeat a different transaction with an existing idempotency key");
+        }
     }
 
     private static void EnsureAmountIsInRange(long amountInCents)

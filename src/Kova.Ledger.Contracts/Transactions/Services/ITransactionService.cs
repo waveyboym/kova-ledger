@@ -6,5 +6,6 @@ namespace Kova.Ledger.Contracts.Transactions.Services;
 public interface ITransactionService
 {
     public Task<CreateTransactionResult?> CreateAsync(CreateTransactionCommand input);
-    public Task<GetTransactionResult?> GetAsync(GetTransactionCommand input);
+    public Task<GetTransactionResult> GetAsync(GetTransactionCommand input);
+    public void EnsureRepeatMatchesOriginal(CreateTransactionCommand repeat, GetTransactionResult original);
 }
