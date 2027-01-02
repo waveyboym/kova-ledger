@@ -4,6 +4,7 @@ using Kova.Ledger.Entities.Accounts;
 using Kova.Ledger.Entities.Transactions;
 using Kova.Ledger.Tests.Common;
 using Kova.Ledger.Tests.Ledger;
+using Kova.Ledger.Workflows.Transactions;
 using Microsoft.EntityFrameworkCore;
 
 namespace Kova.Ledger.Tests.Transactions;
@@ -82,6 +83,26 @@ public class FailedTransferTests(DatabaseFixture database)
         Assert.Equal(firstRefusal.Message, secondRefusal.Message);
         Assert.Equal(TransactionStatus.Failed, Assert.Single(await GetStatusesOfTransactionsWithKeyAsync(freshContext, transfer.IdempotencyKey)));
         Assert.Equal(11000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
+        Assert.Equal(0, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
+    }
+
+    [Fact]
+    public async Task A_failed_transfer_sent_again_with_the_same_key_on_one_context_gets_the_same_refusal()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account senderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 1000);
+        Account receiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        CreateTransferCommand transfer = TransferBetween(senderAccount, receiverAccount, amountInCents: 5000);
+        await using KovaDbContext sharedContext = database.CreateContext();
+        TransactionWorkflow workflow = TransactionTestData.CreateWorkflow(sharedContext);
+        InvalidOperationException firstRefusal = await Assert.ThrowsAsync<InvalidOperationException>(() => workflow.TransferAsync(transfer));
+
+        InvalidOperationException secondRefusal = await Assert.ThrowsAsync<InvalidOperationException>(() => workflow.TransferAsync(transfer));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(firstRefusal.Message, secondRefusal.Message);
+        Assert.Equal(TransactionStatus.Failed, Assert.Single(await GetStatusesOfTransactionsWithKeyAsync(freshContext, transfer.IdempotencyKey)));
+        Assert.Equal(1000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
         Assert.Equal(0, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
     }
 

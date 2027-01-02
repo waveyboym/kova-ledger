@@ -30,6 +30,24 @@ public class ReversalTests(DatabaseFixture database)
     }
 
     [Fact]
+    public async Task A_transfer_and_its_reversal_on_one_context_both_settle()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account senderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 5000);
+        Account receiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        await using KovaDbContext sharedContext = database.CreateContext();
+        TransactionWorkflow workflow = TransactionTestData.CreateWorkflow(sharedContext);
+        CreateTransferResult transfer = await workflow.TransferAsync(TransferBetween(senderAccount, receiverAccount, amountInCents: 2000));
+
+        await workflow.ReverseAsync(ReversalOf(transfer.TransactionId));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(1, await CountSettledReversalsOfAsync(freshContext, transfer.TransactionId));
+        Assert.Equal(5000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
+        Assert.Equal(0, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
+    }
+
+    [Fact]
     public async Task A_reversal_is_saved_as_its_own_settled_transaction_that_names_the_transfer_it_reverses()
     {
         await using KovaDbContext context = database.CreateContext();
@@ -241,6 +259,29 @@ public class ReversalTests(DatabaseFixture database)
         Assert.Equal(0, await CountSettledReversalsOfAsync(freshContext, transferId));
         Assert.Equal(0, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
         Assert.Equal(2000, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
+    }
+
+    [Fact]
+    public async Task A_failed_reversal_sent_again_with_the_same_key_on_one_context_gets_the_same_refusal()
+    {
+        await using KovaDbContext context = database.CreateContext();
+        Account senderAccount = await LedgerTestData.SaveCustomerAccountWithBalanceAsync(context, balanceInCents: 2000);
+        Account receiverAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        Account thirdAccount = await LedgerTestData.SaveCustomerAccountAsync(context);
+        int transferId = await TransferAsync(senderAccount, receiverAccount, amountInCents: 2000);
+        await TransferAsync(receiverAccount, thirdAccount, amountInCents: 1500);
+        CreateReversalCommand reversal = ReversalOf(transferId);
+        await using KovaDbContext sharedContext = database.CreateContext();
+        TransactionWorkflow workflow = TransactionTestData.CreateWorkflow(sharedContext);
+        Exception firstRefusal = await AssertRefusedAsync(() => workflow.ReverseAsync(reversal));
+
+        Exception secondRefusal = await AssertRefusedAsync(() => workflow.ReverseAsync(reversal));
+
+        await using KovaDbContext freshContext = database.CreateContext();
+        Assert.Equal(firstRefusal.Message, secondRefusal.Message);
+        Assert.Equal(0, await CountSettledReversalsOfAsync(freshContext, transferId));
+        Assert.Equal(0, await LedgerTestData.GetBalanceInCentsAsync(freshContext, senderAccount.Id));
+        Assert.Equal(500, await LedgerTestData.GetBalanceInCentsAsync(freshContext, receiverAccount.Id));
     }
 
     [Fact]

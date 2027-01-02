@@ -49,21 +49,21 @@ public class TransactionRepository(KovaDbContext database) : ITransactionReposit
 
     public async Task<GetTransactionResult?> GetAsync(GetTransactionCommand input)
     {
-        Transaction? transaction = await database.Transactions.SingleOrDefaultAsync(transaction => transaction.IdempotencyKey == input.IdempotencyKey);
+        Transaction? transaction = await database.Transactions.AsNoTracking().SingleOrDefaultAsync(transaction => transaction.IdempotencyKey == input.IdempotencyKey);
 
         return ToResult(transaction);
     }
 
     public async Task<GetTransactionResult?> GetByIdAsync(int transactionId)
     {
-        Transaction? transaction = await database.Transactions.SingleOrDefaultAsync(transaction => transaction.Id == transactionId);
+        Transaction? transaction = await database.Transactions.AsNoTracking().SingleOrDefaultAsync(transaction => transaction.Id == transactionId);
 
         return ToResult(transaction);
     }
 
     public async Task<GetTransactionResult?> GetSettledReversalAsync(int reversesTransactionId)
     {
-        Transaction? transaction = await database.Transactions.SingleOrDefaultAsync(transaction => transaction.ReversesTransactionId == reversesTransactionId && transaction.Status == TransactionStatus.Settled);
+        Transaction? transaction = await database.Transactions.AsNoTracking().SingleOrDefaultAsync(transaction => transaction.ReversesTransactionId == reversesTransactionId && transaction.Status == TransactionStatus.Settled);
 
         return ToResult(transaction);
     }
