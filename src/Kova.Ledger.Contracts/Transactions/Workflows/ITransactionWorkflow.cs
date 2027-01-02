@@ -7,4 +7,5 @@ public interface ITransactionWorkflow
 {
     public Task<CreateDepositResult> DepositAsync(CreateDepositCommand input);
     public Task<CreateTransferResult> TransferAsync(CreateTransferCommand input);
+    public Task<CreateReversalResult> ReverseAsync(CreateReversalCommand input);
 }

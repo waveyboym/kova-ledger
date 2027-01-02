@@ -116,7 +116,7 @@ public class TransactionWorkflow(
         {
             GetTransactionResult originalTransaction = await _transactionService.GetAsync(new GetTransactionCommand { IdempotencyKey = input.IdempotencyKey });
             _transactionService.EnsureRepeatMatchesOriginal(createTransactionInput, originalTransaction);
-            _transactionService.EnsureTransactionHasNotPreviouslyFailed(createTransactionInput, originalTransaction);
+            _transactionService.EnsureTransactionHasNotPreviouslyFailed(originalTransaction);
 
             return new CreateTransferResult
             {
@@ -149,6 +149,77 @@ public class TransactionWorkflow(
         await databaseTransaction.CommitAsync();
 
         return new CreateTransferResult
+        {
+            TransactionId = transactionResult.TransactionId
+        };
+    }
+
+    public async Task<CreateReversalResult> ReverseAsync(CreateReversalCommand input)
+    {
+        GetTransactionResult originalTransaction = await _transactionService.GetByIdAsync(input.ReversesTransactionId);
+
+        _transactionService.EnsureTransactionHasSettled(originalTransaction);
+        _transactionService.EnsureTransactionIsTransfer(originalTransaction);
+
+        await using IDatabaseTransaction databaseTransaction = await _databaseTransactions.BeginAsync();
+
+        await _accountLockService.AcquireAsync([originalTransaction.SourceAccountId, originalTransaction.DestinationAccountId]);
+
+        CreateTransactionCommand createTransactionInput = new()
+        {
+            Type = TransactionType.Reversal,
+            Status = TransactionStatus.Initiated,
+            CustomerId = originalTransaction.InitiatedBy,
+            SourceAccountId = originalTransaction.DestinationAccountId,
+            DestinationAccountId = originalTransaction.SourceAccountId,
+            AmountInCents = originalTransaction.AmountInCents,
+            IdempotencyKey = input.IdempotencyKey,
+            Description = input.Description,
+            ReversesTransactionId = originalTransaction.TransactionId
+        };
+
+        CreateTransactionResult? transactionResult = await _transactionService.CreateAsync(createTransactionInput);
+
+        if (transactionResult == null)
+        {
+            GetTransactionResult originalReversalTransaction = await _transactionService.GetAsync(new GetTransactionCommand { IdempotencyKey = input.IdempotencyKey });
+            _transactionService.EnsureRepeatMatchesOriginal(createTransactionInput, originalReversalTransaction);
+            _transactionService.EnsureTransactionHasNotPreviouslyFailed(originalReversalTransaction);
+            _transactionService.EnsureReversingSameTransaction(originalTransaction, originalReversalTransaction);
+
+            return new CreateReversalResult
+            {
+                TransactionId = originalReversalTransaction.TransactionId
+            };
+        }
+
+        await _transactionService.EnsureTransactionHasNotAlreadyReversedAsync(originalTransaction);
+
+        bool hasBalance = await _ledgerLineService.HasBalanceAsync(new HasBalanceCommand { AccountId = originalTransaction.DestinationAccountId, AmountInCents = originalTransaction.AmountInCents });
+
+        if (!hasBalance)
+        {
+            await _transactionService.FailTransactionAsync(new FailTransactionCommand { IdempotencyKey = input.IdempotencyKey, FailureReason = "insufficient funds" });
+            await databaseTransaction.CommitAsync();
+            throw new InvalidOperationException("Transaction failed due to insufficient funds");
+        }
+
+        PostLedgerCommand postLedgerInput = new()
+        {
+            TransactionId = transactionResult.TransactionId,
+            AmountInCents = originalTransaction.AmountInCents,
+            CreatedBy = originalTransaction.InitiatedBy,
+            SourceAccountId = originalTransaction.DestinationAccountId,
+            DestinationAccountId = originalTransaction.SourceAccountId,
+            Description = input.Description,
+        };
+
+        await _ledgerWorkflow.PostLedgerAsync(postLedgerInput);
+        await _transactionService.SettleTransactionAsync(new SettleTransactionCommand { IdempotencyKey = input.IdempotencyKey });
+
+        await databaseTransaction.CommitAsync();
+
+        return new CreateReversalResult
         {
             TransactionId = transactionResult.TransactionId
         };
