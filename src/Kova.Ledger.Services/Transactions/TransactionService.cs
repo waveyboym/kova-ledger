@@ -34,22 +34,62 @@ public class TransactionService(ITransactionRepository transactionRepository) : 
 
     public async Task<GetTransactionResult> GetAsync(GetTransactionCommand input)
     {
-        return await _transactionRepository.GetAsync(input) ?? throw new InvalidOperationException("Transaction does not exist and exists at the same time");
+        return await _transactionRepository.GetAsync(input) ?? throw new InvalidOperationException("Transaction does not exist");
+    }
+
+    public async Task<GetTransactionResult> GetByIdAsync(int transactionId)
+    {
+        return await _transactionRepository.GetByIdAsync(transactionId) ?? throw new InvalidOperationException("Transaction does not exist");
     }
 
     public void EnsureRepeatMatchesOriginal(CreateTransactionCommand repeat, GetTransactionResult original)
     {
-        if (repeat.AmountInCents != original.AmountInCents || repeat.DestinationAccountId != original.DestinationAccountId || repeat.SourceAccountId != original.SourceAccountId || repeat.CustomerId != original.InitiatedBy)
+        if (repeat.AmountInCents != original.AmountInCents || repeat.DestinationAccountId != original.DestinationAccountId ||
+        repeat.SourceAccountId != original.SourceAccountId || repeat.CustomerId != original.InitiatedBy || repeat.Type != original.Type)
         {
             throw new InvalidOperationException("Cannot repeat a different transaction with an existing idempotency key");
         }
     }
 
-    public void EnsureTransactionHasNotPreviouslyFailed(CreateTransactionCommand repeat, GetTransactionResult original)
+    public void EnsureTransactionHasNotPreviouslyFailed(GetTransactionResult original)
     {
         if (original.Status == TransactionStatus.Failed)
         {
             throw new InvalidOperationException($"Transaction failed due to {original.FailureReason}");
+        }
+    }
+
+    public void EnsureTransactionHasSettled(GetTransactionResult original)
+    {
+        if (original.Status != TransactionStatus.Settled)
+        {
+            throw new InvalidOperationException("Transaction has not been settled");
+        }
+    }
+
+    public void EnsureTransactionIsTransfer(GetTransactionResult original)
+    {
+        if (original.Type != TransactionType.TransferInternal)
+        {
+            throw new InvalidOperationException("Transaction is not a transfer");
+        }
+    }
+
+    public void EnsureReversingSameTransaction(GetTransactionResult original, GetTransactionResult originalReversalTransaction)
+    {
+        if (original.TransactionId != originalReversalTransaction.ReversesTransactionId)
+        {
+            throw new InvalidOperationException("Reversal does not target the correct original transaction");
+        }
+    }
+
+    public async Task EnsureTransactionHasNotAlreadyReversedAsync(GetTransactionResult original)
+    {
+        GetTransactionResult? settledReversal = await _transactionRepository.GetSettledReversalAsync(original.TransactionId);
+
+        if (settledReversal != null)
+        {
+            throw new InvalidOperationException("Cannot reverse a transaction that has already been reversed");
         }
     }
 

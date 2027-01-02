@@ -12,4 +12,5 @@ public class CreateTransactionCommand
     public long AmountInCents { get; set; }
     public Guid IdempotencyKey { get; set; }
     public string? Description { get; set; }
+    public int? ReversesTransactionId { get; set; }
 }

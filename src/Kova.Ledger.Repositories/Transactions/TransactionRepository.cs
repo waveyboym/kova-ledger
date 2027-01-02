@@ -26,6 +26,7 @@ public class TransactionRepository(KovaDbContext database) : ITransactionReposit
             Description = input.Description,
             InitiatedBy = input.CustomerId,
             InitiatedAt = DateTime.UtcNow,
+            ReversesTransactionId = input.ReversesTransactionId
         };
 
         try
@@ -48,23 +49,23 @@ public class TransactionRepository(KovaDbContext database) : ITransactionReposit
 
     public async Task<GetTransactionResult?> GetAsync(GetTransactionCommand input)
     {
-        Transaction? transaction = await database.Transactions.SingleOrDefaultAsync(transaction => transaction.IdempotencyKey == input.IdempotencyKey);
+        Transaction? transaction = await database.Transactions.AsNoTracking().SingleOrDefaultAsync(transaction => transaction.IdempotencyKey == input.IdempotencyKey);
 
-        if (transaction == null)
-        {
-            return null;
-        }
+        return ToResult(transaction);
+    }
 
-        return new GetTransactionResult
-        {
-            TransactionId = transaction.Id,
-            SourceAccountId = transaction.SourceAccountId,
-            DestinationAccountId = transaction.DestinationAccountId,
-            AmountInCents = transaction.AmountInCents,
-            InitiatedBy = transaction.InitiatedBy,
-            Status = (Contracts.Transactions.Enums.TransactionStatus)transaction.Status,
-            FailureReason = transaction.FailureReason
-        };
+    public async Task<GetTransactionResult?> GetByIdAsync(int transactionId)
+    {
+        Transaction? transaction = await database.Transactions.AsNoTracking().SingleOrDefaultAsync(transaction => transaction.Id == transactionId);
+
+        return ToResult(transaction);
+    }
+
+    public async Task<GetTransactionResult?> GetSettledReversalAsync(int reversesTransactionId)
+    {
+        Transaction? transaction = await database.Transactions.AsNoTracking().SingleOrDefaultAsync(transaction => transaction.ReversesTransactionId == reversesTransactionId && transaction.Status == TransactionStatus.Settled);
+
+        return ToResult(transaction);
     }
 
     public async Task SettleTransactionAsync(SettleTransactionCommand input)
@@ -82,6 +83,28 @@ public class TransactionRepository(KovaDbContext database) : ITransactionReposit
             .SetProperty(transaction => transaction.Status, TransactionStatus.Failed)
             .SetProperty(transaction => transaction.FailedAt, DateTime.UtcNow)
             .SetProperty(transaction => transaction.FailureReason, input.FailureReason));
+    }
+
+    private static GetTransactionResult? ToResult(Transaction? transaction)
+    {
+        if (transaction == null)
+        {
+            return null;
+        }
+
+        return new GetTransactionResult
+        {
+            TransactionId = transaction.Id,
+            SourceAccountId = transaction.SourceAccountId,
+            DestinationAccountId = transaction.DestinationAccountId,
+            IdempotencyKey = transaction.IdempotencyKey,
+            AmountInCents = transaction.AmountInCents,
+            InitiatedBy = transaction.InitiatedBy,
+            Status = (Contracts.Transactions.Enums.TransactionStatus)transaction.Status,
+            Type = (Contracts.Transactions.Enums.TransactionType)transaction.Type,
+            FailureReason = transaction.FailureReason,
+            ReversesTransactionId = transaction.ReversesTransactionId
+        };
     }
 
     private static bool IsUniqueConstraintViolation(DbUpdateException ex) => ex.InnerException is SqlException { Number: 2601 };

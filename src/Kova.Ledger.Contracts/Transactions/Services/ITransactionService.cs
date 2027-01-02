@@ -9,6 +9,11 @@ public interface ITransactionService
     public Task SettleTransactionAsync(SettleTransactionCommand input);
     public Task FailTransactionAsync(FailTransactionCommand input);
     public Task<GetTransactionResult> GetAsync(GetTransactionCommand input);
+    public Task<GetTransactionResult> GetByIdAsync(int transactionId);
     public void EnsureRepeatMatchesOriginal(CreateTransactionCommand repeat, GetTransactionResult original);
-    public void EnsureTransactionHasNotPreviouslyFailed(CreateTransactionCommand repeat, GetTransactionResult original);
+    public void EnsureTransactionHasNotPreviouslyFailed(GetTransactionResult original);
+    public void EnsureTransactionHasSettled(GetTransactionResult original);
+    public void EnsureTransactionIsTransfer(GetTransactionResult original);
+    public void EnsureReversingSameTransaction(GetTransactionResult original, GetTransactionResult originalReversalTransaction);
+    public Task EnsureTransactionHasNotAlreadyReversedAsync(GetTransactionResult original);
 }
